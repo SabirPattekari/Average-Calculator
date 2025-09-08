@@ -90,10 +90,15 @@
                 </div>
             </div>
             <button type="button" id="add-entry">Add Entry</button>
-            <button type="button" id="calculate">Calculate Average</button>
+            <button type="button" id="calculate">Calculate Averages</button>
             <button type="button" id="download">Download Excel</button>
+            <button type="button" id="clear">Clear</button>
         </form>
-        <div id="result">Average: --</div>
+        <div id="result">
+            Selling Average: --<br>
+            Buying Average: --<br>
+            Weighted Average: --
+        </div>
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -102,23 +107,48 @@
             const addEntryBtn = document.getElementById("add-entry");
             const calculateBtn = document.getElementById("calculate");
             const downloadBtn = document.getElementById("download");
+            const clearBtn = document.getElementById("clear");
             const entriesContainer = document.getElementById("entries-container");
             const resultDiv = document.getElementById("result");
 
-            let lastAverage = "--";
+            let lastBuyingAverage = "--";
+            let lastSellingAverage = "--";
+            let lastWeightedAverage = "--";
 
-            addEntryBtn.addEventListener("click", () => {
-                const entryDiv = document.createElement("div");
-                entryDiv.classList.add("entry");
-                entryDiv.innerHTML = `
-                    <input type="number" placeholder="Quantity" class="quantity" />
-                    <input type="number" placeholder="Buying Price" class="buy-price" />
-                    <input type="number" placeholder="Selling Price" class="sell-price" />
-                `;
-                entriesContainer.appendChild(entryDiv);
-            });
+            function calculateSellingAverage() {
+                const sellInputs = document.querySelectorAll(".sell-price");
+                const quantityInputs = document.querySelectorAll(".quantity");
 
-            calculateBtn.addEventListener("click", () => {
+                let totalSelling = 0;
+                let totalQuantity = 0;
+
+                for (let i = 0; i < sellInputs.length; i++) {
+                    const sellValue = parseFloat(sellInputs[i].value);
+                    const quantityValue = parseFloat(quantityInputs[i].value);
+
+                    if (!isNaN(sellValue) && !isNaN(quantityValue) && quantityValue > 0) {
+                        totalSelling += sellValue * quantityValue;
+                        totalQuantity += quantityValue;
+                    }
+                }
+
+                if (totalQuantity > 0) {
+                    const avgSell = (totalSelling / totalQuantity).toFixed(2);
+                    lastSellingAverage = avgSell;
+                    resultDiv.innerHTML = `
+                        Selling Average: ₹${avgSell}<br>
+                        Buying Average: --<br>
+                        Weighted Average: --`;
+                } else {
+                    lastSellingAverage = "--";
+                    resultDiv.innerHTML = `
+                        Selling Average: --<br>
+                        Buying Average: --<br>
+                        Weighted Average: --`;
+                }
+            }
+
+            function calculateAllAverages() {
                 const buyInputs = document.querySelectorAll(".buy-price");
                 const sellInputs = document.querySelectorAll(".sell-price");
                 const quantityInputs = document.querySelectorAll(".quantity");
@@ -140,14 +170,49 @@
                 }
 
                 if (totalQuantity > 0) {
-                    const average = ((totalBuying + totalSelling) / (2 * totalQuantity)).toFixed(2);
-                    resultDiv.innerHTML = `Average: ₹${average}`;
-                    lastAverage = average;
+                    const avgBuy = (totalBuying / totalQuantity).toFixed(2);
+                    const avgSell = (totalSelling / totalQuantity).toFixed(2);
+                    const weightedAvg = ((totalBuying + totalSelling) / (2 * totalQuantity)).toFixed(2);
+
+                    lastBuyingAverage = avgBuy;
+                    lastSellingAverage = avgSell;
+                    lastWeightedAverage = weightedAvg;
+
+                    resultDiv.innerHTML = `
+                        Selling Average: ₹${avgSell}<br>
+                        Buying Average: ₹${avgBuy}<br>
+                        Weighted Average: ₹${weightedAvg}`;
                 } else {
-                    resultDiv.innerHTML = `Average: --`;
-                    lastAverage = "--";
+                    resultDiv.innerHTML = `
+                        Selling Average: --<br>
+                        Buying Average: --<br>
+                        Weighted Average: --`;
+                    lastBuyingAverage = "--";
+                    lastSellingAverage = "--";
+                    lastWeightedAverage = "--";
                 }
+            }
+
+            function attachInputListeners() {
+                const inputs = document.querySelectorAll(".quantity, .sell-price");
+                inputs.forEach(input => {
+                    input.addEventListener("input", calculateSellingAverage);
+                });
+            }
+
+            addEntryBtn.addEventListener("click", () => {
+                const entryDiv = document.createElement("div");
+                entryDiv.classList.add("entry");
+                entryDiv.innerHTML = `
+                    <input type="number" placeholder="Quantity" class="quantity" />
+                    <input type="number" placeholder="Buying Price" class="buy-price" />
+                    <input type="number" placeholder="Selling Price" class="sell-price" />
+                `;
+                entriesContainer.appendChild(entryDiv);
+                attachInputListeners();
             });
+
+            calculateBtn.addEventListener("click", calculateAllAverages);
 
             downloadBtn.addEventListener("click", () => {
                 const buyInputs = document.querySelectorAll(".buy-price");
@@ -164,8 +229,9 @@
                 }
 
                 data.push([]);
-                data.push(["Average", "", ""]);
-                data.push([`₹${lastAverage}`, "", ""]);
+                data.push(["Selling Average", `₹${lastSellingAverage}`, ""]);
+                data.push(["Buying Average", `₹${lastBuyingAverage}`, ""]);
+                data.push(["Weighted Average", `₹${lastWeightedAverage}`, ""]);
 
                 const worksheet = XLSX.utils.aoa_to_sheet(data);
                 const workbook = XLSX.utils.book_new();
@@ -173,6 +239,26 @@
 
                 XLSX.writeFile(workbook, "average_prices.xlsx");
             });
+
+            clearBtn.addEventListener("click", () => {
+                entriesContainer.innerHTML = `
+                    <div class="entry">
+                        <input type="number" placeholder="Quantity" class="quantity" />
+                        <input type="number" placeholder="Buying Price" class="buy-price" />
+                        <input type="number" placeholder="Selling Price" class="sell-price" />
+                    </div>
+                `;
+                resultDiv.innerHTML = `
+                    Selling Average: --<br>
+                    Buying Average: --<br>
+                    Weighted Average: --`;
+                lastBuyingAverage = "--";
+                lastSellingAverage = "--";
+                lastWeightedAverage = "--";
+                attachInputListeners();
+            });
+
+            attachInputListeners();
         });
     </script>
 </body>
